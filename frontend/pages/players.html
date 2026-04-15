@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Players - Cricket Management System</title>
+<link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+
+<div class="sidebar">
+  <div class="logo">
+    <span class="logo-icon">🏏</span>
+    <span class="logo-text">CricketMS</span>
+  </div>
+  <nav>
+    <a href="../index.html" class="nav-link"><span class="nav-icon">📊</span> Dashboard</a>
+    <a href="players.html"  class="nav-link active"><span class="nav-icon">👤</span> Players</a>
+    <a href="teams.html"    class="nav-link"><span class="nav-icon">🏆</span> Teams</a>
+    <a href="matches.html"  class="nav-link"><span class="nav-icon">📅</span> Matches</a>
+    <a href="leaderboard.html" class="nav-link"><span class="nav-icon">🥇</span> Leaderboard</a>
+  </nav>
+</div>
+
+<div class="main">
+  <div class="topbar">
+    <h1 class="page-title">Players</h1>
+    <span class="badge">Admin</span>
+  </div>
+
+  <div id="alert" class="alert"></div>
+
+  <div class="page-header">
+    <input type="text" class="search-bar" id="search" placeholder="🔍 Search players..." oninput="filterPlayers()"/>
+    <button class="btn btn-primary" onclick="openModal()">+ Add Player</button>
+  </div>
+
+  <div class="card">
+    <table class="table" id="players-table">
+      <thead>
+        <tr>
+          <th>#</th><th>Name</th><th>Age</th><th>Role</th>
+          <th>Team</th><th>Matches</th><th>Runs</th><th>Wickets</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="players-body">
+        <tr><td colspan="9" style="text-align:center;padding:30px">Loading players...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-title" id="modal-title">Add New Player</div>
+    <div id="modal-alert" class="alert"></div>
+
+    <input type="hidden" id="player-id"/>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Full Name *</label>
+        <input type="text" id="p-name" placeholder="e.g. Rohit Sharma"/>
+      </div>
+      <div class="form-group">
+        <label>Age</label>
+        <input type="number" id="p-age" placeholder="25" min="15" max="50"/>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Role *</label>
+        <select id="p-role">
+          <option value="">Select Role</option>
+          <option value="batsman">Batsman</option>
+          <option value="bowler">Bowler</option>
+          <option value="all-rounder">All-Rounder</option>
+          <option value="wicket-keeper">Wicket-Keeper</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Team</label>
+        <select id="p-team">
+          <option value="">No Team</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Runs Scored</label>
+        <input type="number" id="p-runs" placeholder="0" min="0"/>
+      </div>
+      <div class="form-group">
+        <label>Wickets Taken</label>
+        <input type="number" id="p-wickets" placeholder="0" min="0"/>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Matches Played</label>
+      <input type="number" id="p-matches" placeholder="0" min="0"/>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-warning" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="savePlayer()">Save Player</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:3000/api';
+let allPlayers = [];
+
+async function loadPlayers() {
+  try {
+    const [pr, tr] = await Promise.all([fetch(API+'/players'), fetch(API+'/teams')]);
+    const players = await pr.json();
+    const teams = await tr.json();
+    allPlayers = players.data || [];
+
+    // Populate team dropdown
+    const sel = document.getElementById('p-team');
+    (teams.data || []).forEach(t => {
+      sel.innerHTML += `<option value="${t.id}">${t.name}</option>`;
+    });
+
+    renderPlayers(allPlayers);
+  } catch(e) {
+    showAlert('error', 'Could not connect to API. Make sure the server is running.');
+  }
+}
+
+function renderPlayers(players) {
+  const tbody = document.getElementById('players-body');
+  if (!players.length) {
+    tbody.innerHTML = '<tr><td colspan="9"><div class="empty-state"><div class="empty-icon">👤</div>No players found</div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = players.map((p, i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td><b>${p.name}</b></td>
+      <td>${p.age || '-'}</td>
+      <td><span class="role-tag ${p.role}">${p.role}</span></td>
+      <td>${p.team_name || '<span style="color:#aaa">None</span>'}</td>
+      <td>${p.matches_played}</td>
+      <td><b>${p.runs_scored}</b></td>
+      <td><b>${p.wickets_taken}</b></td>
+      <td>
+        <button class="btn btn-warning btn-sm" onclick="editPlayer(${p.id})">Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="deletePlayer(${p.id}, '${p.name}')">Delete</button>
+      </td>
+    </tr>`).join('');
+}
+
+function filterPlayers() {
+  const q = document.getElementById('search').value.toLowerCase();
+  renderPlayers(allPlayers.filter(p =>
+    p.name.toLowerCase().includes(q) ||
+    p.role.toLowerCase().includes(q) ||
+    (p.team_name||'').toLowerCase().includes(q)
+  ));
+}
+
+function openModal(edit=false) {
+  document.getElementById('modal-title').textContent = edit ? 'Edit Player' : 'Add New Player';
+  if (!edit) {
+    document.getElementById('player-id').value = '';
+    ['p-name','p-age','p-runs','p-wickets','p-matches'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('p-role').value = '';
+    document.getElementById('p-team').value = '';
+  }
+  document.getElementById('modal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+  document.getElementById('modal-alert').className = 'alert';
+}
+
+async function editPlayer(id) {
+  const p = allPlayers.find(x => x.id === id);
+  if (!p) return;
+  document.getElementById('player-id').value = p.id;
+  document.getElementById('p-name').value = p.name;
+  document.getElementById('p-age').value = p.age;
+  document.getElementById('p-role').value = p.role;
+  document.getElementById('p-team').value = p.team_id || '';
+  document.getElementById('p-runs').value = p.runs_scored;
+  document.getElementById('p-wickets').value = p.wickets_taken;
+  document.getElementById('p-matches').value = p.matches_played;
+  openModal(true);
+}
+
+async function savePlayer() {
+  const id = document.getElementById('player-id').value;
+  const name = document.getElementById('p-name').value.trim();
+  const role = document.getElementById('p-role').value;
+  if (!name || !role) {
+    showModalAlert('error', 'Name and role are required.');
+    return;
+  }
+  const body = {
+    name, role,
+    age: document.getElementById('p-age').value || 0,
+    team_id: document.getElementById('p-team').value || null,
+    runs_scored: document.getElementById('p-runs').value || 0,
+    wickets_taken: document.getElementById('p-wickets').value || 0,
+    matches_played: document.getElementById('p-matches').value || 0
+  };
+  try {
+    const url = id ? `${API}/players/${id}` : `${API}/players`;
+    const method = id ? 'PUT' : 'POST';
+    const res = await fetch(url, { method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    const json = await res.json();
+    if (json.success) {
+      closeModal();
+      showAlert('success', id ? 'Player updated!' : 'Player added!');
+      loadPlayers();
+    } else { showModalAlert('error', json.message); }
+  } catch(e) { showModalAlert('error', 'Server error. Please try again.'); }
+}
+
+async function deletePlayer(id, name) {
+  if (!confirm(`Delete player "${name}"?`)) return;
+  try {
+    await fetch(`${API}/players/${id}`, { method: 'DELETE' });
+    showAlert('success', `Player "${name}" deleted.`);
+    loadPlayers();
+  } catch(e) { showAlert('error', 'Delete failed.'); }
+}
+
+function showAlert(type, msg) {
+  const el = document.getElementById('alert');
+  el.textContent = msg;
+  el.className = `alert ${type} show`;
+  setTimeout(() => el.className = 'alert', 3000);
+}
+function showModalAlert(type, msg) {
+  const el = document.getElementById('modal-alert');
+  el.textContent = msg;
+  el.className = `alert ${type} show`;
+}
+
+loadPlayers();
+</script>
+</body>
+</html>

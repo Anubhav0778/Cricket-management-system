@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Cricket Management System</title>
+<link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+
+<!-- Sidebar Navigation -->
+<div class="sidebar">
+  <div class="logo">
+    <span class="logo-icon">🏏</span>
+    <span class="logo-text">CricketMS</span>
+  </div>
+  <nav>
+    <a href="index.html" class="nav-link active">
+      <span class="nav-icon">📊</span> Dashboard
+    </a>
+    <a href="pages/players.html" class="nav-link">
+      <span class="nav-icon">👤</span> Players
+    </a>
+    <a href="pages/teams.html" class="nav-link">
+      <span class="nav-icon">🏆</span> Teams
+    </a>
+    <a href="pages/matches.html" class="nav-link">
+      <span class="nav-icon">📅</span> Matches
+    </a>
+    <a href="pages/leaderboard.html" class="nav-link">
+      <span class="nav-icon">🥇</span> Leaderboard
+    </a>
+  </nav>
+</div>
+
+<!-- Main Content -->
+<div class="main">
+  <div class="topbar">
+    <h1 class="page-title">Dashboard</h1>
+    <span class="badge">Admin</span>
+  </div>
+
+  <!-- Stats Cards -->
+  <div class="stats-grid">
+    <div class="stat-card blue">
+      <div class="stat-icon">👤</div>
+      <div class="stat-info">
+        <div class="stat-number" id="total-players">--</div>
+        <div class="stat-label">Total Players</div>
+      </div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-icon">🏆</div>
+      <div class="stat-info">
+        <div class="stat-number" id="total-teams">--</div>
+        <div class="stat-label">Total Teams</div>
+      </div>
+    </div>
+    <div class="stat-card orange">
+      <div class="stat-icon">📅</div>
+      <div class="stat-info">
+        <div class="stat-number" id="total-matches">--</div>
+        <div class="stat-label">Total Matches</div>
+      </div>
+    </div>
+    <div class="stat-card purple">
+      <div class="stat-icon">✅</div>
+      <div class="stat-info">
+        <div class="stat-number" id="completed-matches">--</div>
+        <div class="stat-label">Completed</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Two Column Section -->
+  <div class="two-col">
+    <!-- Top Batsmen -->
+    <div class="card">
+      <div class="card-header">🏏 Top Batsmen</div>
+      <table class="table" id="batsmen-table">
+        <thead><tr><th>#</th><th>Player</th><th>Runs</th></tr></thead>
+        <tbody id="batsmen-body"><tr><td colspan="3">Loading...</td></tr></tbody>
+      </table>
+    </div>
+    <!-- Top Bowlers -->
+    <div class="card">
+      <div class="card-header">🎳 Top Bowlers</div>
+      <table class="table" id="bowlers-table">
+        <thead><tr><th>#</th><th>Player</th><th>Wickets</th></tr></thead>
+        <tbody id="bowlers-body"><tr><td colspan="3">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Recent Matches -->
+  <div class="card">
+    <div class="card-header">📅 Recent Matches</div>
+    <table class="table">
+      <thead><tr><th>Date</th><th>Match</th><th>Score</th><th>Status</th></tr></thead>
+      <tbody id="matches-body"><tr><td colspan="4">Loading...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:3000/api';
+
+async function loadDashboard() {
+  try {
+    const res = await fetch(API + '/dashboard');
+    const json = await res.json();
+    if (!json.success) return;
+    const d = json.data;
+
+    document.getElementById('total-players').textContent = d.total_players;
+    document.getElementById('total-teams').textContent = d.total_teams;
+    document.getElementById('total-matches').textContent = d.total_matches;
+    document.getElementById('completed-matches').textContent = d.completed_matches;
+
+    document.getElementById('batsmen-body').innerHTML = d.top_batsmen.map((p, i) =>
+      `<tr><td>${i+1}</td><td>${p.name}</td><td><b>${p.runs_scored}</b></td></tr>`
+    ).join('');
+
+    document.getElementById('bowlers-body').innerHTML = d.top_bowlers.map((p, i) =>
+      `<tr><td>${i+1}</td><td>${p.name}</td><td><b>${p.wickets_taken}</b></td></tr>`
+    ).join('');
+
+    document.getElementById('matches-body').innerHTML = d.recent_matches.map(m =>
+      `<tr>
+        <td>${new Date(m.match_date).toLocaleDateString()}</td>
+        <td>${m.team1} vs ${m.team2}</td>
+        <td>${m.status==='completed' ? m.team1_score+' - '+m.team2_score : '-'}</td>
+        <td><span class="status-badge ${m.status}">${m.status}</span></td>
+       </tr>`
+    ).join('');
+  } catch (e) {
+    console.error('Dashboard load error:', e);
+  }
+}
+
+loadDashboard();
+</script>
+</body>
+</html>

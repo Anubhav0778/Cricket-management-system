@@ -1,0 +1,448 @@
+# Complete Implementation & AWS Deployment Guide
+# Cricket Player and Match Management System
+# ISWE406L – Phase II | VIT Chennai
+
+==========================================================
+STEP 1: RUN THE PROJECT LOCALLY FIRST (BEFORE AWS)
+==========================================================
+
+PREREQUISITES — Install these on your laptop:
+  - Node.js v18+   → https://nodejs.org
+  - MySQL 8.0+     → https://dev.mysql.com/downloads
+  - Git            → https://git-scm.com
+  - VS Code        → https://code.visualstudio.com
+
+--------------------------------------------------------------
+1A. Setup MySQL Database (Local)
+--------------------------------------------------------------
+
+Open MySQL command line and run:
+
+  mysql -u root -p
+
+Then inside MySQL:
+
+  source path/to/cricket-app/backend/config/schema.sql
+
+This creates the database, all tables, and sample data.
+
+Verify it worked:
+  USE cricket_db;
+  SHOW TABLES;
+  SELECT * FROM players;
+
+You should see 5 players listed.
+
+--------------------------------------------------------------
+1B. Configure Backend
+--------------------------------------------------------------
+
+  cd cricket-app/backend
+  cp .env.example .env
+
+Open .env and fill in your details:
+  PORT=3000
+  DB_HOST=localhost
+  DB_USER=root
+  DB_PASSWORD=your_mysql_password
+  DB_NAME=cricket_db
+  JWT_SECRET=cricket_secret_2026
+
+--------------------------------------------------------------
+1C. Install & Start Backend
+--------------------------------------------------------------
+
+  cd cricket-app/backend
+  npm install
+  npm start
+
+You should see:
+  Cricket Management API running on http://localhost:3000
+
+Test it in browser: http://localhost:3000/api/health
+You should see: { "status": "OK" }
+
+Test players: http://localhost:3000/api/players
+
+--------------------------------------------------------------
+1D. Open Frontend
+--------------------------------------------------------------
+
+Simply open this file in Chrome/Edge:
+  cricket-app/frontend/index.html
+
+The dashboard should load with stats.
+If stats don't load → check that backend is running on port 3000.
+
+--------------------------------------------------------------
+1E. Run Tests
+--------------------------------------------------------------
+
+  cd cricket-app/backend
+  npm test
+
+You should see 7 tests pass.
+Take a SCREENSHOT of the test results for your report.
+
+
+==========================================================
+STEP 2: PUSH CODE TO GITHUB
+==========================================================
+
+--------------------------------------------------------------
+2A. Create GitHub Repository
+--------------------------------------------------------------
+
+1. Go to https://github.com
+2. Click "New Repository"
+3. Name it: cricket-management-system
+4. Set to Public
+5. DO NOT add README (we already have one)
+6. Click "Create Repository"
+
+--------------------------------------------------------------
+2B. Push Your Code
+--------------------------------------------------------------
+
+Open terminal in cricket-app folder and run:
+
+  git init
+  git add .
+  git commit -m "Initial commit - Cricket Management System Phase 2"
+  git branch -M main
+  git remote add origin https://github.com/YOUR_USERNAME/cricket-management-system.git
+  git push -u origin main
+
+Replace YOUR_USERNAME with your actual GitHub username.
+
+Your repository should now have all files visible on GitHub.
+Take a SCREENSHOT of your GitHub repo for the report.
+
+
+==========================================================
+STEP 3: AWS SETUP (FREE TIER — NO COST)
+==========================================================
+
+--------------------------------------------------------------
+3A. Create AWS Account
+--------------------------------------------------------------
+
+1. Go to https://aws.amazon.com
+2. Click "Create a Free Account"
+3. Enter email, password, account name
+4. Enter credit/debit card (won't be charged for free tier)
+5. Verify phone number
+6. Select "Basic Support - Free"
+7. Login to AWS Console: https://console.aws.amazon.com
+
+--------------------------------------------------------------
+3B. Create RDS MySQL Database
+--------------------------------------------------------------
+
+1. In AWS Console → Search "RDS" → Click RDS
+2. Click "Create Database"
+3. Settings:
+     - Choose: Standard Create
+     - Engine: MySQL
+     - Version: MySQL 8.0
+     - Template: FREE TIER ← IMPORTANT!
+     - DB instance identifier: cricket-db
+     - Master username: admin
+     - Master password: Cricket@2026
+     - Instance: db.t3.micro (free tier)
+     - Storage: 20 GB (default)
+4. Connectivity:
+     - Public access: YES (so EC2 can connect)
+     - Create new security group: cricket-db-sg
+5. Click "Create Database"
+
+WAIT 5-10 minutes for it to create.
+
+6. Once created, click on the database
+7. Note down the "Endpoint" — it looks like:
+   cricket-db.xxxxxx.us-east-1.rds.amazonaws.com
+
+--------------------------------------------------------------
+3C. Create EC2 Instance
+--------------------------------------------------------------
+
+1. In AWS Console → Search "EC2" → Click EC2
+2. Click "Launch Instance"
+3. Settings:
+     - Name: cricket-server
+     - OS: Amazon Linux 2023 (Free Tier)
+     - Instance type: t2.micro (FREE TIER)
+     - Key pair: Create new key pair
+         Name: cricket-key
+         Type: RSA, Format: .pem
+         DOWNLOAD AND SAVE THIS FILE SAFELY
+4. Network settings:
+     - Create security group
+     - Allow SSH (port 22) from My IP
+     - Allow HTTP (port 80) from Anywhere
+     - Allow Custom TCP port 3000 from Anywhere
+5. Storage: 8 GB (default)
+6. Click "Launch Instance"
+
+Note down the PUBLIC IP ADDRESS of your EC2 instance.
+
+--------------------------------------------------------------
+3D. Connect to EC2 via SSH
+--------------------------------------------------------------
+
+On Mac/Linux:
+  chmod 400 cricket-key.pem
+  ssh -i cricket-key.pem ec2-user@YOUR_EC2_PUBLIC_IP
+
+On Windows (use PuTTY or Windows Terminal):
+  ssh -i cricket-key.pem ec2-user@YOUR_EC2_PUBLIC_IP
+
+--------------------------------------------------------------
+3E. Install Node.js on EC2
+--------------------------------------------------------------
+
+Run these commands INSIDE your EC2 terminal:
+
+  sudo yum update -y
+  curl -fsSL https://rpm.nodesource.com/setup_18.x | sudo bash -
+  sudo yum install -y nodejs
+  node --version
+
+You should see: v18.x.x
+
+Install PM2 (keeps your app running):
+  sudo npm install -g pm2
+
+--------------------------------------------------------------
+3F. Upload Your Code to EC2
+--------------------------------------------------------------
+
+Option A — Clone from GitHub (EASIEST):
+
+  git clone https://github.com/YOUR_USERNAME/cricket-management-system.git
+  cd cricket-management-system
+
+Option B — Copy from your laptop (alternative):
+  Use FileZilla with SFTP and your .pem key
+
+--------------------------------------------------------------
+3G. Configure .env on EC2
+--------------------------------------------------------------
+
+  cd cricket-management-system/backend
+  nano .env
+
+Type this in nano (replace with YOUR RDS endpoint):
+
+  PORT=3000
+  DB_HOST=cricket-db.xxxxxx.us-east-1.rds.amazonaws.com
+  DB_USER=admin
+  DB_PASSWORD=Cricket@2026
+  DB_NAME=cricket_db
+  JWT_SECRET=cricket_secret_2026
+
+Press Ctrl+X, then Y, then Enter to save.
+
+--------------------------------------------------------------
+3H. Setup Database on RDS
+--------------------------------------------------------------
+
+Install MySQL client on EC2:
+  sudo yum install -y mysql
+
+Connect to RDS from EC2:
+  mysql -h YOUR_RDS_ENDPOINT -u admin -p
+
+Enter password: Cricket@2026
+
+Then run:
+  source /home/ec2-user/cricket-management-system/backend/config/schema.sql
+  SHOW TABLES;
+
+You should see 4 tables. Type "exit" to leave MySQL.
+
+--------------------------------------------------------------
+3I. Run the App on EC2
+--------------------------------------------------------------
+
+  cd /home/ec2-user/cricket-management-system/backend
+  npm install
+  pm2 start server.js --name cricket-api
+  pm2 save
+  pm2 startup
+
+Test it:
+  curl http://localhost:3000/api/health
+
+Now test in browser:
+  http://YOUR_EC2_PUBLIC_IP:3000/api/health
+  http://YOUR_EC2_PUBLIC_IP:3000/api/players
+
+Take SCREENSHOTS of these working for your report!
+
+--------------------------------------------------------------
+3J. Update Frontend to use EC2 API
+--------------------------------------------------------------
+
+In ALL .html files, change this line:
+  const API = 'http://localhost:3000/api';
+
+To:
+  const API = 'http://YOUR_EC2_PUBLIC_IP:3000/api';
+
+Files to update:
+  frontend/index.html
+  frontend/pages/players.html
+  frontend/pages/teams.html
+  frontend/pages/matches.html
+  frontend/pages/leaderboard.html
+
+Then commit and push to GitHub:
+  git add .
+  git commit -m "Update API URL to EC2"
+  git push
+
+
+==========================================================
+STEP 4: JENKINS CI/CD SETUP
+==========================================================
+
+--------------------------------------------------------------
+4A. Install Jenkins on EC2
+--------------------------------------------------------------
+
+Run on EC2:
+
+  sudo wget -O /etc/yum.repos.d/jenkins.repo https://pkg.jenkins.io/redhat-stable/jenkins.repo
+  sudo rpm --import https://pkg.jenkins.io/redhat-stable/jenkins.io-2023.key
+  sudo yum install java-17-amazon-corretto jenkins -y
+  sudo systemctl start jenkins
+  sudo systemctl enable jenkins
+
+Add port 8080 to EC2 Security Group:
+  Go to EC2 → Security Groups → Add rule:
+  Port 8080, Source: Anywhere
+
+Get Jenkins initial password:
+  sudo cat /var/lib/jenkins/secrets/initialAdminPassword
+
+--------------------------------------------------------------
+4B. Configure Jenkins
+--------------------------------------------------------------
+
+1. Open: http://YOUR_EC2_PUBLIC_IP:8080
+2. Enter initial password
+3. Install suggested plugins
+4. Create admin user
+5. Click "New Item" → Pipeline → Name: cricket-deploy
+6. Under Pipeline → Definition: Pipeline script from SCM
+7. SCM: Git
+8. Repository URL: https://github.com/YOUR_USERNAME/cricket-management-system.git
+9. Branch: main
+10. Script path: Jenkinsfile
+11. Click Save
+12. Click "Build Now"
+
+Take SCREENSHOTS of:
+  - Jenkins dashboard
+  - Build success/pipeline stages
+  - Console output
+
+
+==========================================================
+STEP 5: WHAT SCREENSHOTS TO TAKE FOR REPORT
+==========================================================
+
+Take all these screenshots and add to your Phase 2 report:
+
+SYSTEM DESIGN:
+  [ ] Architecture diagram (use the one Claude made)
+  [ ] Database schema (ER diagram)
+  [ ] Component diagram
+
+IMPLEMENTATION:
+  [ ] VS Code showing project folder structure
+  [ ] Frontend dashboard running locally
+  [ ] Players page showing player list
+  [ ] Teams page showing teams
+  [ ] Matches page showing matches
+  [ ] Leaderboard page
+
+GITHUB:
+  [ ] GitHub repo main page showing all files
+  [ ] Commits history
+  [ ] README preview
+
+AWS:
+  [ ] RDS instance created (status: Available)
+  [ ] EC2 instance running (green dot)
+  [ ] Browser showing http://EC2_IP:3000/api/health
+  [ ] Browser showing http://EC2_IP:3000/api/players
+
+JENKINS:
+  [ ] Jenkins dashboard
+  [ ] Pipeline with green checkmarks
+  [ ] Console output showing tests passed
+
+TESTING:
+  [ ] Terminal showing npm test results (7 tests passed)
+  [ ] Test coverage report
+
+
+==========================================================
+STEP 6: PHASE 2 REPORT STRUCTURE
+==========================================================
+
+Your Word document / report should have these sections:
+
+1. Title Page (Project name, team, reg numbers)
+2. System Design
+   2.1 System Architecture Diagram
+   2.2 Database Design (ER Diagram)
+   2.3 Component Diagram
+3. Project Implementation
+   3.1 Frontend (screenshots)
+   3.2 Backend API (screenshots + code snippets)
+   3.3 Database (MySQL schema screenshot)
+4. Source Code Management
+   4.1 GitHub Repository (screenshot)
+   4.2 Folder Structure
+   4.3 README
+5. AWS Deployment
+   5.1 RDS Setup (screenshot)
+   5.2 EC2 Setup (screenshot)
+   5.3 Live Application (screenshot)
+6. CI/CD Pipeline
+   6.1 Jenkins Setup (screenshot)
+   6.2 Pipeline Execution (screenshot)
+7. Testing
+   7.1 Unit Test Results (screenshot)
+   7.2 Test Report Table (7 test cases)
+8. Conclusion
+
+
+==========================================================
+QUICK REFERENCE — IMPORTANT COMMANDS
+==========================================================
+
+Start backend locally:
+  cd backend && npm start
+
+Run tests:
+  cd backend && npm test
+
+Push to GitHub:
+  git add . && git commit -m "message" && git push
+
+Connect to EC2:
+  ssh -i cricket-key.pem ec2-user@YOUR_EC2_IP
+
+Check app running on EC2:
+  pm2 status
+  pm2 logs cricket-api
+
+Restart app on EC2:
+  pm2 restart cricket-api
+
+Check API on EC2:
+  curl http://localhost:3000/api/health

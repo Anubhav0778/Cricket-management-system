@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Matches - Cricket Management System</title>
+<link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+
+<div class="sidebar">
+  <div class="logo"><span class="logo-icon">🏏</span><span class="logo-text">CricketMS</span></div>
+  <nav>
+    <a href="../index.html" class="nav-link"><span class="nav-icon">📊</span> Dashboard</a>
+    <a href="players.html"  class="nav-link"><span class="nav-icon">👤</span> Players</a>
+    <a href="teams.html"    class="nav-link"><span class="nav-icon">🏆</span> Teams</a>
+    <a href="matches.html"  class="nav-link active"><span class="nav-icon">📅</span> Matches</a>
+    <a href="leaderboard.html" class="nav-link"><span class="nav-icon">🥇</span> Leaderboard</a>
+  </nav>
+</div>
+
+<div class="main">
+  <div class="topbar">
+    <h1 class="page-title">Matches</h1>
+    <span class="badge">Admin</span>
+  </div>
+
+  <div id="alert" class="alert"></div>
+
+  <div class="page-header">
+    <select id="filter-status" class="search-bar" onchange="filterMatches()" style="width:180px">
+      <option value="">All Matches</option>
+      <option value="scheduled">Scheduled</option>
+      <option value="ongoing">Ongoing</option>
+      <option value="completed">Completed</option>
+    </select>
+    <button class="btn btn-primary" onclick="openModal()">+ Schedule Match</button>
+  </div>
+
+  <div class="card">
+    <table class="table">
+      <thead><tr><th>#</th><th>Date</th><th>Match</th><th>Venue</th><th>Score</th><th>Winner</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody id="matches-body">
+        <tr><td colspan="8" style="text-align:center;padding:30px">Loading...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Schedule Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-title" id="modal-title">Schedule Match</div>
+    <div id="modal-alert" class="alert"></div>
+    <input type="hidden" id="match-id"/>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Team 1 *</label>
+        <select id="m-team1"><option value="">Select Team</option></select>
+      </div>
+      <div class="form-group">
+        <label>Team 2 *</label>
+        <select id="m-team2"><option value="">Select Team</option></select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Match Date *</label>
+        <input type="date" id="m-date"/>
+      </div>
+      <div class="form-group">
+        <label>Venue</label>
+        <input type="text" id="m-venue" placeholder="e.g. Chepauk Stadium"/>
+      </div>
+    </div>
+    <!-- Score section (shown when editing) -->
+    <div id="score-section" style="display:none">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Team 1 Score</label>
+          <input type="number" id="m-score1" placeholder="0" min="0"/>
+        </div>
+        <div class="form-group">
+          <label>Team 2 Score</label>
+          <input type="number" id="m-score2" placeholder="0" min="0"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Winner</label>
+          <select id="m-winner"><option value="">No winner yet</option></select>
+        </div>
+        <div class="form-group">
+          <label>Status</label>
+          <select id="m-status">
+            <option value="scheduled">Scheduled</option>
+            <option value="ongoing">Ongoing</option>
+            <option value="completed">Completed</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-warning" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveMatch()">Save Match</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:3000/api';
+let allMatches = [], teams = [];
+
+async function loadData() {
+  try {
+    const [mr, tr] = await Promise.all([fetch(API+'/matches'), fetch(API+'/teams')]);
+    const matches = await mr.json();
+    const teamsData = await tr.json();
+    allMatches = matches.data || [];
+    teams = teamsData.data || [];
+    ['m-team1','m-team2','m-winner'].forEach(id => {
+      const sel = document.getElementById(id);
+      while(sel.options.length > 1) sel.remove(1);
+      teams.forEach(t => sel.innerHTML += `<option value="${t.id}">${t.name}</option>`);
+    });
+    renderMatches(allMatches);
+  } catch(e) {
+    document.getElementById('matches-body').innerHTML = '<tr><td colspan="8" style="text-align:center;color:red">Cannot connect to API</td></tr>';
+  }
+}
+
+function renderMatches(matches) {
+  const tbody = document.getElementById('matches-body');
+  if (!matches.length) {
+    tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><div class="empty-icon">📅</div>No matches found</div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = matches.map((m, i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td>${new Date(m.match_date).toLocaleDateString('en-IN')}</td>
+      <td><b>${m.team1_name}</b> vs <b>${m.team2_name}</b></td>
+      <td>${m.venue || '-'}</td>
+      <td>${m.status==='completed' ? `${m.team1_score} - ${m.team2_score}` : '-'}</td>
+      <td>${m.winner_name || '-'}</td>
+      <td><span class="status-badge ${m.status}">${m.status}</span></td>
+      <td>
+        <button class="btn btn-warning btn-sm" onclick="editMatch(${m.id})">Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteMatch(${m.id})">Delete</button>
+      </td>
+    </tr>`).join('');
+}
+
+function filterMatches() {
+  const status = document.getElementById('filter-status').value;
+  renderMatches(status ? allMatches.filter(m => m.status === status) : allMatches);
+}
+
+function openModal(edit=false) {
+  document.getElementById('modal-title').textContent = edit ? 'Update Match' : 'Schedule Match';
+  document.getElementById('score-section').style.display = edit ? 'block' : 'none';
+  if (!edit) {
+    document.getElementById('match-id').value='';
+    ['m-team1','m-team2','m-score1','m-score2'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('m-date').value='';
+    document.getElementById('m-venue').value='';
+  }
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+  document.getElementById('modal-alert').className='alert';
+}
+
+function editMatch(id) {
+  const m = allMatches.find(x=>x.id===id);
+  if (!m) return;
+  document.getElementById('match-id').value = m.id;
+  document.getElementById('m-team1').value = m.team1_id;
+  document.getElementById('m-team2').value = m.team2_id;
+  document.getElementById('m-date').value = m.match_date.split('T')[0];
+  document.getElementById('m-venue').value = m.venue || '';
+  document.getElementById('m-score1').value = m.team1_score;
+  document.getElementById('m-score2').value = m.team2_score;
+  document.getElementById('m-winner').value = m.winner_id || '';
+  document.getElementById('m-status').value = m.status;
+  openModal(true);
+}
+
+async function saveMatch() {
+  const id = document.getElementById('match-id').value;
+  const t1 = document.getElementById('m-team1').value;
+  const t2 = document.getElementById('m-team2').value;
+  const date = document.getElementById('m-date').value;
+  if (!t1||!t2||!date) { showModalAlert('error','Teams and date are required.'); return; }
+  const body = {
+    team1_id: t1, team2_id: t2, match_date: date,
+    venue: document.getElementById('m-venue').value,
+    team1_score: document.getElementById('m-score1').value||0,
+    team2_score: document.getElementById('m-score2').value||0,
+    winner_id: document.getElementById('m-winner').value||null,
+    status: document.getElementById('m-status').value||'scheduled'
+  };
+  try {
+    const url = id ? `${API}/matches/${id}` : `${API}/matches`;
+    const method = id ? 'PUT' : 'POST';
+    const res = await fetch(url, {method, headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+    const json = await res.json();
+    if (json.success) { closeModal(); showAlert('success', id?'Match updated!':'Match scheduled!'); loadData(); }
+    else showModalAlert('error', json.message);
+  } catch(e) { showModalAlert('error','Server error.'); }
+}
+
+async function deleteMatch(id) {
+  if (!confirm('Delete this match?')) return;
+  await fetch(`${API}/matches/${id}`, {method:'DELETE'});
+  showAlert('success','Match deleted.');
+  loadData();
+}
+
+function showAlert(type, msg) {
+  const el=document.getElementById('alert');
+  el.textContent=msg; el.className=`alert ${type} show`;
+  setTimeout(()=>el.className='alert',3000);
+}
+function showModalAlert(type, msg) {
+  const el=document.getElementById('modal-alert');
+  el.textContent=msg; el.className=`alert ${type} show`;
+}
+
+loadData();
+</script>
+</body>
+</html>

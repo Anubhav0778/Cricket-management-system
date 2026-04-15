@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Leaderboard - Cricket Management System</title>
+<link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+
+<div class="sidebar">
+  <div class="logo"><span class="logo-icon">🏏</span><span class="logo-text">CricketMS</span></div>
+  <nav>
+    <a href="../index.html" class="nav-link"><span class="nav-icon">📊</span> Dashboard</a>
+    <a href="players.html"  class="nav-link"><span class="nav-icon">👤</span> Players</a>
+    <a href="teams.html"    class="nav-link"><span class="nav-icon">🏆</span> Teams</a>
+    <a href="matches.html"  class="nav-link"><span class="nav-icon">📅</span> Matches</a>
+    <a href="leaderboard.html" class="nav-link active"><span class="nav-icon">🥇</span> Leaderboard</a>
+  </nav>
+</div>
+
+<div class="main">
+  <div class="topbar">
+    <h1 class="page-title">🏆 Leaderboard</h1>
+  </div>
+
+  <div class="two-col">
+    <!-- Top Batsmen -->
+    <div class="card">
+      <div class="card-header">🏏 Top Run Scorers</div>
+      <table class="table">
+        <thead><tr><th>Rank</th><th>Player</th><th>Team</th><th>Runs</th><th>Matches</th></tr></thead>
+        <tbody id="batsmen-body"><tr><td colspan="5" style="text-align:center;padding:20px">Loading...</td></tr></tbody>
+      </table>
+    </div>
+    <!-- Top Bowlers -->
+    <div class="card">
+      <div class="card-header">🎳 Top Wicket Takers</div>
+      <table class="table">
+        <thead><tr><th>Rank</th><th>Player</th><th>Team</th><th>Wickets</th><th>Matches</th></tr></thead>
+        <tbody id="bowlers-body"><tr><td colspan="5" style="text-align:center;padding:20px">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- All-Rounders -->
+  <div class="card">
+    <div class="card-header">⭐ All-Rounders Performance</div>
+    <table class="table">
+      <thead><tr><th>Rank</th><th>Player</th><th>Team</th><th>Runs</th><th>Wickets</th><th>Matches</th></tr></thead>
+      <tbody id="allrounders-body"><tr><td colspan="6" style="text-align:center;padding:20px">Loading...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:3000/api';
+const medals = ['🥇','🥈','🥉'];
+
+async function loadLeaderboard() {
+  try {
+    const res = await fetch(API+'/players');
+    const json = await res.json();
+    const players = json.data || [];
+
+    const batsmen = [...players].sort((a,b)=>b.runs_scored-a.runs_scored).slice(0,10);
+    document.getElementById('batsmen-body').innerHTML = batsmen.map((p,i)=>`
+      <tr>
+        <td>${i<3 ? medals[i] : i+1}</td>
+        <td><b>${p.name}</b></td>
+        <td>${p.team_name||'-'}</td>
+        <td><b style="color:#27ae60">${p.runs_scored}</b></td>
+        <td>${p.matches_played}</td>
+      </tr>`).join('');
+
+    const bowlers = [...players].sort((a,b)=>b.wickets_taken-a.wickets_taken).slice(0,10);
+    document.getElementById('bowlers-body').innerHTML = bowlers.map((p,i)=>`
+      <tr>
+        <td>${i<3 ? medals[i] : i+1}</td>
+        <td><b>${p.name}</b></td>
+        <td>${p.team_name||'-'}</td>
+        <td><b style="color:#e74c3c">${p.wickets_taken}</b></td>
+        <td>${p.matches_played}</td>
+      </tr>`).join('');
+
+    const allrounders = players.filter(p=>p.role==='all-rounder' || (p.runs_scored>0 && p.wickets_taken>0));
+    document.getElementById('allrounders-body').innerHTML = allrounders.length ? allrounders.map((p,i)=>`
+      <tr>
+        <td>${i<3 ? medals[i] : i+1}</td>
+        <td><b>${p.name}</b></td>
+        <td>${p.team_name||'-'}</td>
+        <td>${p.runs_scored}</td>
+        <td>${p.wickets_taken}</td>
+        <td>${p.matches_played}</td>
+      </tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:#aaa">No all-rounders found</td></tr>';
+
+  } catch(e) {
+    ['batsmen-body','bowlers-body','allrounders-body'].forEach(id=>{
+      document.getElementById(id).innerHTML='<tr><td colspan="6" style="color:red;text-align:center">Cannot connect to API</td></tr>';
+    });
+  }
+}
+
+loadLeaderboard();
+</script>
+</body>
+</html>
